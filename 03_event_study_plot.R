@@ -70,18 +70,30 @@ cat("event_study_cs.png を保存しました\n")
 # ----------------------------------------------------------------
 sa_result <- readRDS("sa_result.rds")
 
+# cohort::G:period::T の形式から cohort(G) と period(T) を両方抽出し
+# event_time = T - G を計算。同じ event_time の複数コホートは平均で集計
 sa_coef <- broom::tidy(sa_result, conf.int = TRUE) %>%
   filter(grepl("^cohort::", term)) %>%
   mutate(
-    event_time = as.numeric(
-      sub(".*period::([-0-9]+).*", "\\1", term)
-    )
+    cohort_val = as.numeric(sub("cohort::(\\d+):period::.*", "\\1", term)),
+    period_val = as.numeric(sub(".*:period::(-?\\d+)$",      "\\1", term)),
+    event_time = period_val - cohort_val
   ) %>%
   filter(!is.na(event_time)) %>%
+  group_by(event_time) %>%
+  summarise(
+    att   = mean(estimate),
+    se    = sqrt(sum(std.error^2)) / n(),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    ci_lo = att - 1.96 * se,
+    ci_hi = att + 1.96 * se
+  ) %>%
   arrange(event_time)
 
 sa_df <- sa_coef %>%
-  select(event_time, att = estimate, ci_lo = conf.low, ci_hi = conf.high) %>%
+  select(event_time, att, ci_lo, ci_hi) %>%
   mutate(true_att = true_att(event_time))
 
 p_sa <- ggplot(sa_df, aes(x = event_time, y = att)) +
@@ -131,7 +143,7 @@ p_both <- ggplot(cmp_df, aes(x = event_time, y = att,
   geom_line(linewidth = 0.8) +
   geom_point(size = 2.2,
              position = position_dodge(width = 0.1)) +
-  geom_line(aes(y = true_att), color = "tomato",
+  geom_line(aes(x = event_time, y = true_att), color = "tomato",
             linetype = "dashed", linewidth = 0.8,
             inherit.aes = FALSE,
             data = distinct(cmp_df, event_time, true_att)) +
