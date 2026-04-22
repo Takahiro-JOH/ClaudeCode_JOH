@@ -6,10 +6,14 @@
 #   install.packages(c("did", "fixest", "broom", "dplyr", "ggplot2"))
 # ============================================================
 
-# 作業ディレクトリをこのファイルの場所に設定
-setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
-# RStudio外から実行する場合は以下を使用:
-# setwd("/path/to/ClaudeCode_JOH")
+# 作業ディレクトリをこのファイルの場所に自動設定
+tryCatch(
+  setwd(dirname(rstudioapi::getActiveDocumentContext()$path)),
+  error = function(e) {
+    # rstudioapi が使えない場合は現在の作業ディレクトリをそのまま使用
+    message("作業ディレクトリ: ", getwd())
+  }
+)
 
 source("01_create_data.R")
 source("02_analysis.R")
